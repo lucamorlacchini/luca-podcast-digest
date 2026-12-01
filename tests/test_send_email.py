@@ -52,3 +52,21 @@ def test_send_email_raises_on_http_error():
             assert False, "expected an exception to propagate"
         except Exception as exc:
             assert "500 server error" in str(exc)
+
+
+def test_claim_send_slot_allows_only_one_send_per_day(tmp_path):
+    from podcast_digest.send_email import claim_send_slot
+
+    assert claim_send_slot(tmp_path, "2026-11-29") is True
+    # A second agent in the same run (e.g. a background sub-agent) must not send again.
+    assert claim_send_slot(tmp_path, "2026-11-29") is False
+    # The next day is a new slot.
+    assert claim_send_slot(tmp_path, "2026-11-30") is True
+
+
+def test_release_send_slot_allows_retry_after_failed_send(tmp_path):
+    from podcast_digest.send_email import claim_send_slot, release_send_slot
+
+    assert claim_send_slot(tmp_path, "2026-11-29") is True
+    release_send_slot(tmp_path, "2026-11-29")
+    assert claim_send_slot(tmp_path, "2026-11-29") is True

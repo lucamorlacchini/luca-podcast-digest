@@ -13,7 +13,7 @@ Ogni giorno alle **6:00 (ora italiana)** una routine cloud schedulata (Claude Co
    - legge il **feed RSS pubblico** del podcast e prende gli episodi usciti **ieri** (fuso Europe/Rome);
    - scarica l'audio, lo comprime (mono 16 kHz Opus, ~7 MB/ora) e lo trascrive con **Whisper su Groq** (`whisper-large-v3-turbo`);
    - salva ogni trascrizione in `out/NN.txt` e stampa su stdout un JSON indice (episodi, fonte del contenuto, errori, avvisi).
-3. L'agente della routine legge le trascrizioni, scrive l'email in italiano (raggruppata per podcast, 2-4 frasi per episodio, link "Ascolta su Spotify") e la invia con `python -m podcast_digest.send_email` via **Gmail API**.
+3. L'agente della routine legge le trascrizioni, scrive l'email in italiano (raggruppata per podcast, 2-4 frasi per episodio, link "Ascolta su Spotify") e la invia con `python -m podcast_digest.send_email` via **Gmail API**. `send_email` invia al massimo un'email al giorno (marker `out/.sent-<data UTC>`), così un sotto-agente non può mandare un doppione; per un invio di prova ripetuto aggiungi `--force`.
 
 Le istruzioni esatte dell'agente sono in [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md) — se le modifichi, aggiorna anche la routine.
 

@@ -25,4 +25,6 @@ Per scrivere ogni riassunto leggi per intero il file indicato in "content_file" 
 
 Infine invia l'email con `python -m podcast_digest.send_email config.json "🎧 Podcast del giorno" email_body.txt`.
 
+L'email si invia una sola volta, e solo tu (l'agente principale) la invii. Se deleghi i riassunti a sotto-agenti, scrivi nel loro prompt che devono soltanto restituirti il testo dei riassunti: non devono scrivere `email_body.txt`, non devono eseguire `send_email` e non devono lanciare altri agenti. `send_email` invia al massimo un'email al giorno: se risponde "already sent today", l'email è già partita e non devi riprovare.
+
 Non fare commit né push: i file generati (`digest.json`, `email_body.txt`, `out/`) sono temporanei e ignorati da git.
