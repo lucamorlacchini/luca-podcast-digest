@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -49,8 +50,14 @@ def _error_reason(response) -> str:
         detail = str(response.json().get("error", {}).get("message", ""))
     except Exception:
         pass
-    detail = " ".join(detail.split())[:100]
-    reason = f"errore {response.status_code} del servizio di trascrizione"
+    # Groq puts the limit that was hit (e.g. "audio seconds per hour (ASH): Limit
+    # 7200") at the end of the message, so keep it whole; drop the org id.
+    detail = " ".join(detail.split()).replace(" in organization ", " ")
+    detail = re.sub(r"org_\w+\s*", "", detail)[:300]
+    if response.status_code == 413:
+        reason = "quota audio di Groq superata (errore 413)"
+    else:
+        reason = f"errore {response.status_code} del servizio di trascrizione"
     return f"{reason}: {detail}" if detail else reason
 
 

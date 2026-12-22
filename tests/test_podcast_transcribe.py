@@ -86,3 +86,18 @@ def test_transcribe_file_does_not_retry_client_errors(audio):
             transcribe_file(audio, "gsk_fake")
 
     assert mock_post.call_count == 1
+
+
+def test_transcribe_file_reports_groq_audio_quota(audio):
+    quota = response(413)
+    quota.json.return_value = {"error": {"message": (
+        "Request too large for model `whisper-large-v3-turbo` in organization `org_abc123` "
+        "service tier `on_demand` on audio seconds per day (ASD): Limit 28800, Used 27000, Requested 2400.")}}
+    with patch.object(transcribe.requests, "post", return_value=quota) as mock_post:
+        with pytest.raises(TranscriptionError) as exc:
+            transcribe_file(audio, "gsk_fake")
+
+    assert mock_post.call_count == 1
+    assert "quota audio di Groq superata" in str(exc.value)
+    assert "Limit 28800" in str(exc.value)
+    assert "org_abc123" not in str(exc.value)
