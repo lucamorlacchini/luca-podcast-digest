@@ -1,13 +1,5 @@
 [
   {
-    "name": "Black Box - La scatola nera della finanza",
-    "feed_url": "https://feeds.megaphone.fm/BCS7148028594"
-  },
-  {
-    "name": "Passa dal BSMT",
-    "feed_url": "https://feeds.megaphone.fm/BSMT6291075949"
-  },
-  {
     "name": "Don Chisciotte",
     "feed_url": "https://feeds.megaphone.fm/ISM3660516866"
   },
@@ -24,20 +16,8 @@
     "feed_url": "https://feeds.megaphone.fm/FRANCD9181985431"
   },
   {
-    "name": "The Essential",
-    "feed_url": "https://feeds.megaphone.fm/GLT8247080596"
-  },
-  {
     "name": "SEIETRENTA - La rassegna stampa di Chora Media",
     "feed_url": "https://feeds.megaphone.fm/BCS7205693947"
-  },
-  {
-    "name": "Stories",
-    "feed_url": "https://feeds.megaphone.fm/GLT7160542006"
-  },
-  {
-    "name": "Non hanno un amico",
-    "feed_url": "https://feeds.megaphone.fm/BCS3841029693"
   },
   {
     "name": "The Diary Of A CEO with Steven Bartlett",
@@ -96,10 +76,6 @@
     "feed_url": "https://feeds.megaphone.fm/WWO6655869236"
   },
   {
-    "name": "SUPERNOVA",
-    "feed_url": "https://feeds.megaphone.fm/BCS5151209180"
-  },
-  {
     "name": "Office of Cards di Davide Cervellin",
     "feed_url": "https://feeds.megaphone.fm/officeofcards"
   },
@@ -134,10 +110,6 @@
   {
     "name": "Mayday - un podcast Vois",
     "feed_url": "https://feeds.megaphone.fm/maydayit"
-  },
-  {
-    "name": "Cenni storici per fare lo splendido",
-    "feed_url": "https://www.omnycontent.com/d/playlist/60311b15-274a-4e3f-8ba9-ac3000834f37/73cf63ba-3e89-4257-971e-b1a40105abd8/e1fed94e-ef28-48ef-bfbb-b1a40105ac11/podcast.rss"
   },
   {
     "name": "Quello che i soldi non dicono",
