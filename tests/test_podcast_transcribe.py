@@ -101,3 +101,11 @@ def test_transcribe_file_reports_groq_audio_quota(audio):
     assert "quota audio di Groq superata" in str(exc.value)
     assert "Limit 28800" in str(exc.value)
     assert "org_abc123" not in str(exc.value)
+
+
+def test_compress_audio_speeds_up_to_save_groq_quota(tmp_path):
+    with patch.object(transcribe.subprocess, "run") as mock_run:
+        transcribe.compress_audio("in.mp3", "out.ogg")
+
+    cmd = mock_run.call_args.args[0]
+    assert cmd[cmd.index("-filter:a") + 1] == "atempo=1.5"

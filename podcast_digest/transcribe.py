@@ -20,6 +20,12 @@ TRANSIENT_RETRY_WAITS_S = (5, 15, 40)
 TRANSIENT_STATUS = {408, 498}
 
 
+# Groq's free tier caps audio seconds per hour/day (counted on the uploaded
+# file's duration). Sending the audio 1.5x faster bills a third fewer seconds;
+# Whisper still transcribes speech at this speed reliably (22 Dec 2026).
+AUDIO_SPEEDUP = 1.5
+
+
 class TranscriptionError(Exception):
     """Raised with a short Italian reason that ends up in the email next to the episode."""
 
@@ -33,11 +39,11 @@ def download_audio(audio_url: str, dest_path: str) -> None:
 
 
 def compress_audio(src_path: str, dest_path: str) -> None:
-    # Mono 16 kHz Opus at 16 kbit/s: ~7 MB per hour, so episodes up to ~3.5 h
+    # Mono 16 kHz Opus at 16 kbit/s: ~7 MB per hour of (sped-up) audio, so episodes up to ~5 h
     # fit Groq's 25 MB upload limit, and speech recognition quality is unaffected.
     subprocess.run(
         [imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y",
-         "-i", src_path, "-vn", "-ac", "1", "-ar", "16000",
+         "-i", src_path, "-vn", "-filter:a", f"atempo={AUDIO_SPEEDUP}", "-ac", "1", "-ar", "16000",
          "-c:a", "libopus", "-b:a", "16k", "-application", "voip", dest_path],
         check=True,
     )
@@ -119,7 +125,7 @@ def transcribe_episode(audio_url: str, api_key: str) -> str:
         except subprocess.CalledProcessError as exc:
             raise TranscriptionError("conversione dell'audio non riuscita") from exc
         if os.path.getsize(compressed) > GROQ_MAX_BYTES:
-            raise TranscriptionError("episodio troppo lungo per la trascrizione (oltre ~3,5 ore)")
+            raise TranscriptionError("episodio troppo lungo per la trascrizione (oltre ~5 ore)")
         try:
             text = transcribe_file(compressed, api_key)
         except requests.RequestException as exc:
