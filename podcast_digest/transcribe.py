@@ -13,6 +13,10 @@ GROQ_MODEL = "whisper-large-v3-turbo"
 GROQ_MAX_BYTES = 25 * 1024 * 1024
 # How long to wait out a Groq rate limit before giving up on that episode.
 MAX_RATE_LIMIT_WAIT_S = 120
+# Waits before retrying a transient failure (Groq 5xx / 408 / 498 over capacity,
+# network errors). 4 attempts over ~1 minute, then fall back to the show notes.
+TRANSIENT_RETRY_WAITS_S = (5, 15, 40)
+TRANSIENT_STATUS = {408, 498}
 
 
 class TranscriptionError(Exception):
@@ -38,27 +42,59 @@ def compress_audio(src_path: str, dest_path: str) -> None:
     )
 
 
+def _error_reason(response) -> str:
+    """Short Italian reason with the HTTP status and Groq's own message, for the email."""
+    detail = ""
+    try:
+        detail = str(response.json().get("error", {}).get("message", ""))
+    except Exception:
+        pass
+    detail = " ".join(detail.split())[:100]
+    reason = f"errore {response.status_code} del servizio di trascrizione"
+    return f"{reason}: {detail}" if detail else reason
+
+
 def transcribe_file(path: str, api_key: str) -> str:
     if not api_key:
         raise TranscriptionError("chiave Groq non valida o scaduta")
-    for attempt in range(3):
-        with open(path, "rb") as f:
-            response = requests.post(
-                GROQ_TRANSCRIBE_URL,
-                headers={"Authorization": f"Bearer {api_key}"},
-                data={"model": GROQ_MODEL, "response_format": "text"},
-                files={"file": (os.path.basename(path), f, "audio/ogg")},
-                timeout=600,
-            )
+    rate_limit_tries = 0
+    for attempt in range(len(TRANSIENT_RETRY_WAITS_S) + 1):
+        last_try = attempt == len(TRANSIENT_RETRY_WAITS_S)
+        try:
+            with open(path, "rb") as f:
+                response = requests.post(
+                    GROQ_TRANSCRIBE_URL,
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    data={"model": GROQ_MODEL, "response_format": "text"},
+                    files={"file": (os.path.basename(path), f, "audio/ogg")},
+                    timeout=600,
+                )
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            # Network hiccup or Groq not answering: transient, try again.
+            if last_try:
+                raise TranscriptionError(
+                    f"servizio di trascrizione non raggiungibile ({type(exc).__name__})"
+                ) from exc
+            time.sleep(TRANSIENT_RETRY_WAITS_S[attempt])
+            continue
         if response.status_code == 429:
             wait = float(response.headers.get("retry-after", 60))
-            if wait > MAX_RATE_LIMIT_WAIT_S or attempt == 2:
+            rate_limit_tries += 1
+            if wait > MAX_RATE_LIMIT_WAIT_S or rate_limit_tries >= 3 or last_try:
                 raise TranscriptionError("limite giornaliero/orario di Groq raggiunto")
             time.sleep(wait)
             continue
         if response.status_code == 401:
             raise TranscriptionError("chiave Groq non valida o scaduta")
-        response.raise_for_status()
+        if response.status_code in TRANSIENT_STATUS or response.status_code >= 500:
+            # Groq overloaded or briefly down (22 Dec 2026: 13 of 18 episodes lost
+            # to errors that the old code did not retry).
+            if last_try:
+                raise TranscriptionError(_error_reason(response))
+            time.sleep(TRANSIENT_RETRY_WAITS_S[attempt])
+            continue
+        if response.status_code >= 400:
+            raise TranscriptionError(_error_reason(response))
         return response.text.strip()
     raise TranscriptionError("limite di Groq raggiunto")
 

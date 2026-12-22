@@ -49,3 +49,40 @@ def test_transcribe_file_reports_expired_key(audio):
     with patch.object(transcribe.requests, "post", return_value=response(401)):
         with pytest.raises(TranscriptionError, match="scaduta"):
             transcribe_file(audio, "gsk_fake")
+
+
+def test_transcribe_file_retries_server_errors(audio):
+    responses = [response(503), response(500), response(200, "ok")]
+    with patch.object(transcribe.requests, "post", side_effect=responses), \
+         patch.object(transcribe.time, "sleep") as mock_sleep:
+        assert transcribe_file(audio, "gsk_fake") == "ok"
+
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [5, 15]
+
+
+def test_transcribe_file_retries_network_errors(audio):
+    side_effect = [transcribe.requests.ConnectionError("reset"), response(200, "ok")]
+    with patch.object(transcribe.requests, "post", side_effect=side_effect), \
+         patch.object(transcribe.time, "sleep"):
+        assert transcribe_file(audio, "gsk_fake") == "ok"
+
+
+def test_transcribe_file_reports_status_after_persistent_server_error(audio):
+    failing = response(503)
+    failing.json.return_value = {"error": {"message": "Service Unavailable"}}
+    with patch.object(transcribe.requests, "post", return_value=failing) as mock_post, \
+         patch.object(transcribe.time, "sleep"):
+        with pytest.raises(TranscriptionError, match="errore 503 .*Service Unavailable"):
+            transcribe_file(audio, "gsk_fake")
+
+    assert mock_post.call_count == 4
+
+
+def test_transcribe_file_does_not_retry_client_errors(audio):
+    bad = response(400)
+    bad.json.return_value = {"error": {"message": "file is not a valid audio"}}
+    with patch.object(transcribe.requests, "post", return_value=bad) as mock_post:
+        with pytest.raises(TranscriptionError, match="errore 400"):
+            transcribe_file(audio, "gsk_fake")
+
+    assert mock_post.call_count == 1
